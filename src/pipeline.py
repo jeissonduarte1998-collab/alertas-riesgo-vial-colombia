@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 from pathlib import Path
 import re
 from typing import Any
@@ -81,15 +82,18 @@ def obtener_limite_velocidad(zona: str) -> float:
 
 def evaluar_riesgo_velocidad(datos: dict[str, Any]) -> dict[str, Any]:
     """Calcula límite, exceso de velocidad y nivel de riesgo ('Bajo', 'Medio' o 'Critico')."""
-    tramo = str(datos.get("tramo", datos.get("tramo_vial", "TRAMO-01")) or "TRAMO-01")
-    zona = str(datos.get("zona", datos.get("zona_vial", "general")) or "general")
-    clima = str(datos.get("clima", datos.get("condicion_climatica", "seco")) or "seco")
-    velocidad = float(datos.get("velocidad_kmh", datos.get("velocidad", 0.0)) or 0.0)
-    vehiculo = str(datos.get("tipo_vehiculo", datos.get("vehiculo", "automovil")) or "automovil")
-    franja = str(datos.get("franja_horaria", "manana") or "manana")
-    reincidencia = int(float(datos.get("reincidencia", 0) or 0))
+    datos_seguros = datos if isinstance(datos, dict) else {}
 
-    limite = float(datos.get("limite_kmh", obtener_limite_velocidad(zona)) or obtener_limite_velocidad(zona))
+    tramo = str(datos_seguros.get("tramo", datos_seguros.get("tramo_vial", "TRAMO-01")) or "TRAMO-01")
+    zona = str(datos_seguros.get("zona", datos_seguros.get("zona_vial", "general")) or "general")
+    clima = str(datos_seguros.get("clima", datos_seguros.get("condicion_climatica", "seco")) or "seco")
+    velocidad = float(datos_seguros.get("velocidad_kmh", datos_seguros.get("velocidad", 0.0)) or 0.0)
+    vehiculo = str(datos_seguros.get("tipo_vehiculo", datos_seguros.get("vehiculo", "automovil")) or "automovil")
+    franja = str(datos_seguros.get("franja_horaria", "manana") or "manana")
+    reincidencia = int(float(datos_seguros.get("reincidencia", 0) or 0))
+
+    limite_defecto = obtener_limite_velocidad(zona)
+    limite = float(datos_seguros.get("limite_kmh", limite_defecto) or limite_defecto)
     exceso = round(velocidad - limite, 1)
 
     puntaje = 0
