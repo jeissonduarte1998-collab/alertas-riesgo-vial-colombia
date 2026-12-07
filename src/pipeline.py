@@ -192,6 +192,7 @@ def agente_alerta_vial(evento: dict) -> dict:
         accion = "Registro normal sin novedad crítica; mantener monitoreo preventivo estándar."
         tramo = evento.get("tramo", evento.get("tramo_vial", "TRAMO-01"))
         limite = evento.get("limite_kmh", evento.get("velocidad_maxima", 50.0))
+        zona = evento.get("zona", evento.get("zona_vial", "general"))
     return {
         "alerta_activa": riesgo in ("Medio", "Critico"),
         "accion_recomendada": accion,
