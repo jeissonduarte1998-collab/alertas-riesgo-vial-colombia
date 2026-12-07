@@ -190,13 +190,15 @@ def agente_alerta_vial(evento: dict) -> dict:
         accion = "Generar ALERTA PREVENTIVA, registrar reincidencia/condición de vía y notificar al supervisor del turno."
     else:
         accion = "Registro normal sin novedad crítica; mantener monitoreo preventivo estándar."
-
+        tramo = evento.get("tramo", evento.get("tramo_vial", "TRAMO-01"))
+        limite = evento.get("limite_kmh", evento.get("velocidad_maxima", 50.0))
     return {
         "alerta_activa": riesgo in ("Medio", "Critico"),
         "accion_recomendada": accion,
         "resumen_incidente": (
-            f"[{riesgo.upper()}] {evento['tramo']} ({evento['zona']}): "
-            f"{evento['velocidad_kmh']} km/h vs límite {evento['limite_kmh']} km/h (exceso: {exceso:+.1f} km/h)."
-        ),
+                f"[{riesgo.upper()}] {tramo} ({zona}): "
+                f"{velocidad} km/h vs límite {limite} km/h (exceso: {exceso:+.1f} km/h)."
+            ),
+        
         "fundamento_rag": fragmentos_rag,
     }
