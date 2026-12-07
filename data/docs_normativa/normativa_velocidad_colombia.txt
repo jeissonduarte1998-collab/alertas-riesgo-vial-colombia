@@ -1,0 +1,9 @@
+LÍMITES DE VELOCIDAD Y GESTIÓN DEL RIESGO VIAL (CONTEXTO COLOMBIA):
+1. Zonas escolares, residenciales y de alta concentración peatonal: el límite de velocidad en Colombia es de 30 km/h (Ley 2251 de 2022 - Ley Julián Esteban), priorizando la seguridad de peatones y ciclistas.
+2. Vías urbanas generales: el límite de velocidad general en vías urbanas es de 50 km/h, salvo señalización menor en tramos específicos o zonas críticas.
+3. Carreteras y corredores interurbanos/especiales: los límites dependen de la vía y la señalización; el exceso de velocidad sostenido o en condiciones climáticas adversas (lluvia, neblina) eleva el riesgo de siniestralidad.
+4. Alerta preventiva vs. crítica:
+   - Riesgo Bajo: velocidad dentro del límite o margen menor sin reincidencia ni clima adverso.
+   - Riesgo Medio: superación moderada del límite, lluvia o reincidencia en el tramo; requiere registro preventivo y notificación al control operativo.
+   - Riesgo Crítico: exceso marcado sobre el límite (especialmente en zona escolar/residencial o con clima adverso/reincidencia); requiere alerta inmediata, verificación en tramo y reporte estructurado.
+5. Tratamiento de datos y privacidad (Ley 1581 de 2012): los registros de paso vehicular o datos asociados deben tratarse con fines de seguridad vial y control operativo, evitando exposiciones indebidas y aplicando principios de finalidad y seguridad de la información.
