@@ -176,12 +176,14 @@ def recuperar_normativa(consulta: str, top_k: int = 2) -> list[str]:
 
 
 def agente_alerta_vial(evento: dict) -> dict:
-    riesgo = evento["nivel_riesgo"]
-    exceso = evento["exceso_kmh"]
+    riesgo = evento.get("nivel_riesgo", "Medio")
+    exceso = evento.get("exceso_kmh", 0.0)
+    velocidad = evento.get("velocidad_kmh", evento.get("velocidad", 0.0))
+    zona = evento.get("zona", evento.get("zona_vial", "general"))
+    clima = evento.get("clima", evento.get("condicion_climatica", "seco"))
 
-    query_rag = f"velocidad {evento['velocidad_kmh']} km/h zona {evento['zona']} clima {evento['clima']} riesgo {riesgo}"
+    query_rag = f"velocidad {velocidad} km/h zona {zona} clima {clima}"
     fragmentos_rag = recuperar_normativa(query_rag, top_k=2)
-
     if riesgo == "Critico":
         accion = "Emitir ALERTA CRÍTICA inmediata al centro de control, registrar evidencia del tramo y priorizar verificación en vía."
     elif riesgo == "Medio":
