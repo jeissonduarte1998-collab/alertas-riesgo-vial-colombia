@@ -278,4 +278,41 @@ def agente_alerta_vial(evento: dict[str, Any] | None = None) -> dict[str, Any]:
 
     val_riesgo = str(ev.get("nivel_riesgo", "Medio") or "Medio")
     val_tramo = str(ev.get("tramo", ev.get("tramo_vial", "TRAMO-01")) or "TRAMO-01")
-    val_zona = str(ev.get("zona", ev.get("zona_vial", "
+    val_zona = str(ev.get("zona", ev.get("zona_vial", "general")) or "general")
+    val_clima = str(
+        ev.get("clima", ev.get("condicion_climatica", ev.get("condicion", "seco"))) or "seco"
+    )
+    val_velocidad = float(
+        ev.get("velocidad_kmh", ev.get("velocidad", ev.get("velocidad_registrada", 0.0))) or 0.0
+    )
+    val_limite = float(
+        ev.get("limite_kmh", ev.get("limite", obtener_limite_velocidad(val_zona)))
+        or obtener_limite_velocidad(val_zona)
+    )
+    val_exceso = float(ev.get("exceso_kmh", round(val_velocidad - val_limite, 1)) or 0.0)
+
+    consulta_rag = f"velocidad {val_velocidad} km/h zona {val_zona} clima {val_clima}"
+    fragmentos_rag = recuperar_normativa(consulta_rag, top_k=2)
+
+    if val_riesgo == "Critico":
+        texto_accion = (
+            "Emitir ALERTA CRÍTICA inmediata al centro de control, registrar evidencia del tramo "
+            "y priorizar verificación operativa urgente."
+        )
+    elif val_riesgo == "Medio":
+        texto_accion = (
+            "Generar ALERTA PREVENTIVA, registrar reincidencia/condición de vía y notificar al "
+            "supervisor del sector."
+        )
+    else:
+        texto_accion = "Registro normal sin novedad crítica; mantener monitoreo preventivo estándar."
+
+    return {
+        "alerta_activa": val_riesgo in ("Medio", "Critico"),
+        "accion_recomendada": texto_accion,
+        "resumen_incidente": (
+            f"[{val_riesgo.upper()}] {val_tramo} ({val_zona}): "
+            f"{val_velocidad} km/h vs límite {val_limite} km/h (exceso: {val_exceso:+.1f} km/h)."
+        ),
+        "fundamento_rag": fragmentos_rag,
+    }
