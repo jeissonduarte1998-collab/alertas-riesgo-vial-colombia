@@ -165,6 +165,14 @@ def predecir_riesgo(
     limite = float(ev.get("limite_kmh", ev.get("limite", limite_base)) or limite_base)
     exceso = round(velocidad - limite, 1)
     riesgo_regla = _clasificar_riesgo(exceso, clima, reincidencia)
+    riesgo = riesgo_regla
+
+    clases_orden = ["Bajo", "Medio", "Critico"]
+    probs_dict: dict[str, float] = {
+        "Bajo": 0.8 if riesgo == "Bajo" else 0.1,
+        "Medio": 0.8 if riesgo == "Medio" else 0.1,
+        "Critico": 0.8 if riesgo == "Critico" else 0.1,
+    }
 
     try:
         clf = modelo if modelo is not None else cargar_modelo()
@@ -182,11 +190,28 @@ def predecir_riesgo(
                 }
             ]
         )
-        pred_ml = str(clf.predict(_features_desde_df(df_unica))[0])
+        x_unica = _features_desde_df(df_unica)
+        pred_ml = str(clf.predict(x_unica)[0])
         orden = {"Bajo": 0, "Medio": 1, "Critico": 2}
         riesgo = pred_ml if orden.get(pred_ml, 0) >= orden.get(riesgo_regla, 0) else riesgo_regla
+
+        if hasattr(clf, "predict_proba"):
+            raw_probs = clf.predict_proba(x_unica)[0]
+            clases_clf = [str(c) for c in getattr(clf, "classes_", clases_orden)]
+            mapa_probs = {
+                clase: round(float(prob), 4)
+                for clase, prob in zip(clases_clf, raw_probs)
+            }
+            for c in clases_orden:
+                mapa_probs.setdefault(c, 0.0)
+            probs_dict = mapa_probs
     except Exception:
         riesgo = riesgo_regla
+        probs_dict = {
+            "Bajo": 0.8 if riesgo == "Bajo" else 0.1,
+            "Medio": 0.8 if riesgo == "Medio" else 0.1,
+            "Critico": 0.8 if riesgo == "Critico" else 0.1,
+        }
 
     return {
         "tramo": tramo,
@@ -199,6 +224,7 @@ def predecir_riesgo(
         "franja_horaria": franja,
         "reincidencia": reincidencia,
         "nivel_riesgo": riesgo,
+        "probabilidades": probs_dict,
     }
 
 
@@ -252,41 +278,4 @@ def agente_alerta_vial(evento: dict[str, Any] | None = None) -> dict[str, Any]:
 
     val_riesgo = str(ev.get("nivel_riesgo", "Medio") or "Medio")
     val_tramo = str(ev.get("tramo", ev.get("tramo_vial", "TRAMO-01")) or "TRAMO-01")
-    val_zona = str(ev.get("zona", ev.get("zona_vial", "general")) or "general")
-    val_clima = str(
-        ev.get("clima", ev.get("condicion_climatica", ev.get("condicion", "seco"))) or "seco"
-    )
-    val_velocidad = float(
-        ev.get("velocidad_kmh", ev.get("velocidad", ev.get("velocidad_registrada", 0.0))) or 0.0
-    )
-    val_limite = float(
-        ev.get("limite_kmh", ev.get("limite", obtener_limite_velocidad(val_zona)))
-        or obtener_limite_velocidad(val_zona)
-    )
-    val_exceso = float(ev.get("exceso_kmh", round(val_velocidad - val_limite, 1)) or 0.0)
-
-    consulta_rag = f"velocidad {val_velocidad} km/h zona {val_zona} clima {val_clima}"
-    fragmentos_rag = recuperar_normativa(consulta_rag, top_k=2)
-
-    if val_riesgo == "Critico":
-        texto_accion = (
-            "Emitir ALERTA CRÍTICA inmediata al centro de control, registrar evidencia del tramo "
-            "y priorizar verificación operativa urgente."
-        )
-    elif val_riesgo == "Medio":
-        texto_accion = (
-            "Generar ALERTA PREVENTIVA, registrar reincidencia/condición de vía y notificar al "
-            "supervisor del sector."
-        )
-    else:
-        texto_accion = "Registro normal sin novedad crítica; mantener monitoreo preventivo estándar."
-
-    return {
-        "alerta_activa": val_riesgo in ("Medio", "Critico"),
-        "accion_recomendada": texto_accion,
-        "resumen_incidente": (
-            f"[{val_riesgo.upper()}] {val_tramo} ({val_zona}): "
-            f"{val_velocidad} km/h vs límite {val_limite} km/h (exceso: {val_exceso:+.1f} km/h)."
-        ),
-        "fundamento_rag": fragmentos_rag,
-    }
+    val_zona = str(ev.get("zona", ev.get("zona_vial", "
