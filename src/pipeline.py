@@ -200,3 +200,93 @@ def predecir_riesgo(
         "reincidencia": reincidencia,
         "nivel_riesgo": riesgo,
     }
+
+
+def cargar_normativa(ruta_archivo: str | Path = "data/normativa_velocidad_colombia.txt") -> list[str]:
+    ruta = Path(ruta_archivo)
+    if not ruta.is_absolute():
+        base_dir = Path(__file__).resolve().parent.parent
+        candidata = base_dir / ruta
+        if candidata.exists():
+            ruta = candidata
+
+    if ruta.exists() and ruta.is_file():
+        contenido = ruta.read_text(encoding="utf-8", errors="ignore").strip()
+        if contenido:
+            bloques = [b.strip() for b in re.split(r"\n\s*\n+", contenido) if b.strip()]
+            if bloques:
+                return bloques
+            lineas = [ln.strip() for ln in contenido.splitlines() if ln.strip()]
+            if lineas:
+                return lineas
+
+    return list(NORMATIVA_BASE)
+
+
+def recuperar_normativa(
+    consulta: str,
+    top_k: int = 2,
+    chunks: list[str] | None = None,
+) -> list[str]:
+    fuente = chunks if chunks else cargar_normativa()
+    if not fuente:
+        return []
+
+    k = max(1, min(int(top_k), len(fuente)))
+    texto_consulta = (consulta or "").strip()
+    if not texto_consulta:
+        return fuente[:k]
+
+    corpus = list(fuente) + [texto_consulta]
+    vectorizador = TfidfVectorizer(lowercase=True)
+    matriz = vectorizador.fit_transform(corpus)
+    similitudes = cosine_similarity(matriz[-1], matriz[:-1])[0]
+    indices = np.argsort(similitudes)[::-1][:k]
+
+    resultados = [fuente[i] for i in indices if similitudes[i] > 0]
+    return resultados or fuente[:k]
+
+
+def agente_alerta_vial(evento: dict[str, Any] | None = None) -> dict[str, Any]:
+    ev = evento if isinstance(evento, dict) else {}
+
+    val_riesgo = str(ev.get("nivel_riesgo", "Medio") or "Medio")
+    val_tramo = str(ev.get("tramo", ev.get("tramo_vial", "TRAMO-01")) or "TRAMO-01")
+    val_zona = str(ev.get("zona", ev.get("zona_vial", "general")) or "general")
+    val_clima = str(
+        ev.get("clima", ev.get("condicion_climatica", ev.get("condicion", "seco"))) or "seco"
+    )
+    val_velocidad = float(
+        ev.get("velocidad_kmh", ev.get("velocidad", ev.get("velocidad_registrada", 0.0))) or 0.0
+    )
+    val_limite = float(
+        ev.get("limite_kmh", ev.get("limite", obtener_limite_velocidad(val_zona)))
+        or obtener_limite_velocidad(val_zona)
+    )
+    val_exceso = float(ev.get("exceso_kmh", round(val_velocidad - val_limite, 1)) or 0.0)
+
+    consulta_rag = f"velocidad {val_velocidad} km/h zona {val_zona} clima {val_clima}"
+    fragmentos_rag = recuperar_normativa(consulta_rag, top_k=2)
+
+    if val_riesgo == "Critico":
+        texto_accion = (
+            "Emitir ALERTA CRÍTICA inmediata al centro de control, registrar evidencia del tramo "
+            "y priorizar verificación operativa urgente."
+        )
+    elif val_riesgo == "Medio":
+        texto_accion = (
+            "Generar ALERTA PREVENTIVA, registrar reincidencia/condición de vía y notificar al "
+            "supervisor del sector."
+        )
+    else:
+        texto_accion = "Registro normal sin novedad crítica; mantener monitoreo preventivo estándar."
+
+    return {
+        "alerta_activa": val_riesgo in ("Medio", "Critico"),
+        "accion_recomendada": texto_accion,
+        "resumen_incidente": (
+            f"[{val_riesgo.upper()}] {val_tramo} ({val_zona}): "
+            f"{val_velocidad} km/h vs límite {val_limite} km/h (exceso: {val_exceso:+.1f} km/h)."
+        ),
+        "fundamento_rag": fragmentos_rag,
+    }
